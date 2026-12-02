@@ -4,7 +4,6 @@
 
 #include <algorithm>
 #include <chrono>
-#include <thread>
 
 namespace dusk::game_clock {
 
@@ -86,10 +85,9 @@ const FrameTiming& advance() {
     };
 
     const float timeScale = aurora::time::scale();
-    const auto interpMode = getSettings().game.enableFrameInterpolation.getValue();
-    const bool separatePresentation = interpMode != FrameInterpMode::Off || timeScale != 1.0f;
-    const bool interpolating = interpMode != FrameInterpMode::Off &&
-        !(interpMode == FrameInterpMode::Capped && getSettings().video.maxFrameRate.getValue() <= 30);
+    const bool interpolating =
+        getSettings().game.enableFrameInterpolation.getValue() != FrameInterpMode::Off;
+    const bool separatePresentation = interpolating || timeScale != 1.0f;
     out.interpolating = interpolating;
     out.separatePresentation = separatePresentation;
 
@@ -132,20 +130,6 @@ const FrameTiming& advance() {
         }
         projectedSnapshotTime += kSimPeriodDuration;
         numSimTicks++;
-    }
-    if (!interpolating && numSimTicks == 0 && timeScale > 0.0f) {
-        const auto nextTickTime = s_currentSnapshotTime + kSimPeriodDuration;
-        const auto waitGame = nextTickTime - simulationTarget;
-        if (waitGame > game_clock::duration::zero()) {
-            const auto waitNative = std::chrono::duration_cast<native_clock::duration>(
-                std::chrono::duration<double>(waitGame) / static_cast<double>(timeScale));
-            const auto maxWait = std::chrono::duration_cast<native_clock::duration>(
-                std::chrono::duration<double>(kSimPeriodDuration));
-            std::this_thread::sleep_for(std::min(waitNative, maxWait));
-            s_previousNativeSample = native_clock::now();
-            s_latestGameSample = game_clock::now();
-        }
-        numSimTicks = 1;
     }
     out.numSimTicks = numSimTicks;
     return out;
