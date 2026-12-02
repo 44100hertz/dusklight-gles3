@@ -215,7 +215,11 @@ int DuskMain(int argc, char* argv[]) {
     if (dusk::RestartRequested && RestartProcess(argc, argv)) {
         return 0;
     }
-    return result;
+    // game_main() has already shut down Aurora, audio, saves, and logs.
+    // Skip C++ static teardown of GameCube/Aurora globals whose destructors
+    // can touch freed heaps and abort on exit.
+    std::fflush(nullptr);
+    std::_Exit(result);
 }
 #endif
 
