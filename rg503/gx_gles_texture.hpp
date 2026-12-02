@@ -36,6 +36,11 @@ inline std::optional<std::vector<std::uint8_t>> decode_texture(
     if (!data || !width || !height || width > 1024 || height > 1024 || !mips) {
         return std::nullopt;
     }
+    unsigned maxMips = 1;
+    for (unsigned extent = width > height ? width : height; extent > 1; extent >>= 1) {
+        ++maxMips;
+    }
+    if (mips > maxMips) return std::nullopt;
     const auto levels = tex::GetMipLevels(f, width, height, mips);
     if (levels.size() != mips) {
         return std::nullopt;

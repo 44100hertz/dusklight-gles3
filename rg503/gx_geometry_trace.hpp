@@ -26,6 +26,8 @@ inline u32 int_component(const u8* p, unsigned size, bool littleEndian) noexcept
 inline bool project(const aurora::gx::GXState& state, const AttributeLayout& attr,
                     const u8* vertex, std::array<float, 3>& ndc) noexcept {
     const auto componentBytes = componentSize(attr.type);
+    if (!componentBytes || componentBytes > 4 || attr.components > 3 ||
+        attr.descriptor == Descriptor::None) return false;
     const u8* position = vertex + attr.offset;
     bool littleEndian = false;
     if (attr.descriptor != Descriptor::Direct) {
@@ -93,14 +95,16 @@ inline void trace_geometry(const aurora::gx::GXState& state, GXPrimitive primiti
         (primitive != GX_TRIANGLES && primitive != GX_QUADS && primitive != GX_TRIANGLESTRIP && primitive != GX_TRIANGLEFAN)) {
         return;
     }
+    if (primitive == GX_QUADS && count < 4) return;
     const auto i = static_cast<unsigned>(fmt);
+    if (i >= 8) return;
     if (!state.cpRegValid.test(0x50) || !state.cpRegValid.test(0x60) || !state.cpRegValid.test(0x70 + i) ||
         !state.cpRegValid.test(0x80 + i) || !state.cpRegValid.test(0x90 + i)) return;
     const auto& cp = state.cpRegCache;
     const auto format = decode({cp[0x50], cp[0x60]}, {{cp[0x70 + i], cp[0x80 + i], cp[0x90 + i]}});
     if (format.format.descriptors[static_cast<unsigned>(Attribute::PositionMatrixIndex)] != Descriptor::None) return;
     const auto layout = decode(format.format);
-    if (layout.stride * count != size) return;
+    if (!bytes || static_cast<std::size_t>(layout.stride) * count != size) return;
     const auto pos = std::find_if(layout.attributes.begin(), layout.attributes.end(), [](const auto& attr) {
         return attr.attribute == Attribute::Position;
     });

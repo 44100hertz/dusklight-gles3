@@ -76,6 +76,8 @@ set(AURORA_ENABLE_THP ON CACHE BOOL "Enable THP decoder" FORCE)
 set(AURORA_ENABLE_RMLUI ON CACHE BOOL "Enable RmlUi UI support" FORCE)
 add_subdirectory(extern/aurora EXCLUDE_FROM_ALL)
 target_compile_definitions(aurora_mtx PRIVATE MTX_USE_PS=1)
+# Aurora's core references the direct renderer even when it is disabled.
+target_sources(aurora_gx PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/extern/aurora/lib/gx/gx_gles_direct.cpp")
 
 option(DUSK_RG503_LOW_MEMORY "Use two GPU staging buffers instead of five on low-memory handhelds" OFF)
 if (DUSK_RG503_LOW_MEMORY)
@@ -90,7 +92,6 @@ if (DUSK_GX_GLES_SOURCE_DIR)
         add_subdirectory("${DUSK_GX_GLES_SOURCE_DIR}" "${PROJECT_BINARY_DIR}/gx-gles" EXCLUDE_FROM_ALL)
     endfunction()
     dusk_add_gx_gles()
-    target_sources(aurora_gx PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/extern/aurora/lib/gx/gx_gles_direct.cpp")
     target_link_libraries(aurora_gx PRIVATE gx_gles)
     target_include_directories(aurora_gx PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/rg503")
     target_compile_definitions(aurora_gx PRIVATE DUSK_GX_GLES_TEXTURES=1)
@@ -286,11 +287,11 @@ if (DUSK_HAS_FUNCHOOK AND APPLE)
             COMPILE_OPTIONS "-O2;-fno-sanitize=all;-fno-stack-protector")
 endif ()
 
-# Use signed char on ARM to match the original game (and x86)
-string(TOLOWER "${CMAKE_SYSTEM_PROCESSOR}" _arch)
-if(_arch MATCHES "^(arm|aarch64)" AND CMAKE_CXX_COMPILER_FRONTEND_VARIANT STREQUAL "GNU")
-    add_compile_options(-fsigned-char)
-endif()
+# Match the original game's signed plain char on every target, including
+# cross/universal builds where CMAKE_SYSTEM_PROCESSOR may describe the host.
+if (CMAKE_CXX_COMPILER_FRONTEND_VARIANT STREQUAL "GNU")
+    add_compile_options($<$<COMPILE_LANGUAGE:C,CXX>:-fsigned-char>)
+endif ()
 
 include(files.cmake)
 

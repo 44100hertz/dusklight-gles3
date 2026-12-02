@@ -756,13 +756,25 @@ int game_main(int argc, char* argv[]) {
     }
 
     dusk::texture_replacements::reload();
-    if (dusk::ui::initialize()) {
-        dusk::ui::apply_scale();
-        dusk::ui::push_document(std::make_unique<dusk::ui::Overlay>(), true, true);
-        dusk::ui::push_document(std::make_unique<dusk::ui::TouchControls>(), false, true);
-        dusk::ui::push_document(std::make_unique<dusk::ui::MenuBar>(), false);
-        dusk::ui::push_document(std::make_unique<dusk::ui::CommandConsole>(), false);
+    if (!dusk::ui::initialize()) {
+        DuskLog.error("Failed to initialize the UI; cannot continue startup");
+        borealis::shutdown();
+        borealis::sentry::shutdown();
+#if BOREALIS_HAS_DISCORD
+        dusk::discord::shutdown();
+#endif
+        dusk::ui::shutdown();
+        dusk::texture_replacements::shutdown();
+        dusk::config::shutdown();
+        aurora_shutdown();
+        borealis::log::shutdown();
+        return 1;
     }
+    dusk::ui::apply_scale();
+    dusk::ui::push_document(std::make_unique<dusk::ui::Overlay>(), true, true);
+    dusk::ui::push_document(std::make_unique<dusk::ui::TouchControls>(), false, true);
+    dusk::ui::push_document(std::make_unique<dusk::ui::MenuBar>(), false);
+    dusk::ui::push_document(std::make_unique<dusk::ui::CommandConsole>(), false);
 
     // Invalidate a bad saved isoPath so that Dusklight can't get blocked from starting up.
     // This is only a metadata check; full hash verification is handled by the prelaunch UI.

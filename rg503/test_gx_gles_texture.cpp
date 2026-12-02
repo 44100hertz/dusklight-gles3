@@ -29,6 +29,7 @@ int main() {
           "I4 mip packing, odd edges and intensity alpha");
     check(!decode_texture(GX_TF_I4, 9, 5, 2, i4.data(), i4.size() - 1), "truncated second mip");
     check(!decode_texture(GX_TF_I4, 1, 1, 2, i4.data(), i4.size()), "mips beyond 1x1");
+    check(!decode_texture(GX_TF_I4, 1, 1, ~0u, i4.data(), i4.size()), "excessive mip count");
     check(!decode_texture(GX_TF_I4, 1025, 1, 1, i4.data(), i4.size()), "invalid GX dimensions");
     check(!decode_texture(GX_TF_C4, 1, 1, 1, i4.data(), i4.size()), "leave indexed textures with Aurora");
     check(!decode_texture(GX_TF_IA8, 1, 1, 1, i4.data(), i4.size()), "leave IA8 with Aurora");
@@ -52,7 +53,7 @@ int main() {
     rgba8[33] = 40;
     checkPixel(GX_TF_RGBA8, rgba8, {20, 30, 40, 127}, "RGBA8 split planes");
     if (!failures) {
-        std::puts("GX-GLES texture adapter: 12 checks passed");
+        std::puts("GX-GLES texture adapter: all checks passed");
     }
     return failures ? 1 : 0;
 }

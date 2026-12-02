@@ -6,11 +6,16 @@
 #include <SDL3/SDL.h>
 #endif
 
+#include <algorithm>
 #include <array>
 #include <cmath>
+#include <cstdint>
 #include <cstring>
 #include <fstream>
+#include <iostream>
 #include <stdexcept>
+#include <string>
+#include <vector>
 
 namespace {
 using gx::vtx::Attribute;
