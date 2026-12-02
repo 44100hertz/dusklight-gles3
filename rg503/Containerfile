@@ -1,0 +1,13 @@
+FROM docker.io/library/debian:trixie-slim
+
+# Build tools run on amd64; development libraries and the executable are arm64.
+RUN dpkg --add-architecture arm64 \
+    && apt-get update \
+    && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+        ca-certificates git cmake ninja-build pkg-config \
+        gcc-aarch64-linux-gnu g++-aarch64-linux-gnu \
+        libssl-dev:arm64 libzstd-dev:arm64 libpng-dev:arm64 \
+        libfreetype-dev:arm64 libsdl3-dev:arm64 libcurl4-openssl-dev:arm64 \
+    && rm -rf /var/lib/apt/lists/*
+
+WORKDIR /workspace
