@@ -85,9 +85,10 @@ const FrameTiming& advance() {
     };
 
     const float timeScale = aurora::time::scale();
-    const bool interpolating =
-        getSettings().game.enableFrameInterpolation.getValue() != FrameInterpMode::Off;
-    const bool separatePresentation = interpolating || timeScale != 1.0f;
+    const auto interpMode = getSettings().game.enableFrameInterpolation.getValue();
+    const bool separatePresentation = interpMode != FrameInterpMode::Off || timeScale != 1.0f;
+    const bool interpolating = interpMode != FrameInterpMode::Off &&
+        !(interpMode == FrameInterpMode::Capped && getSettings().video.maxFrameRate.getValue() <= 30);
     out.interpolating = interpolating;
     out.separatePresentation = separatePresentation;
 
