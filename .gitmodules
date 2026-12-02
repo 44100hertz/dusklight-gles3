@@ -1,6 +1,6 @@
 [submodule "extern/aurora"]
 	path = extern/aurora
-	url = https://github.com/encounter/aurora.git
+	url = https://github.com/44100hertz/aurora-gles3.git
 [submodule "extern/borealis"]
 	path = extern/borealis
 	url = https://github.com/encounter/borealis.git
@@ -10,3 +10,6 @@
 [submodule "mods/cosmetics"]
 	path = mods/cosmetics
 	url = https://github.com/TwilitRealm/dusklight-cosmetics
+[submodule "extern/gx-gles"]
+	path = extern/gx-gles
+	url = https://github.com/44100hertz/gx-gles.git
