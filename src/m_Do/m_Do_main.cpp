@@ -95,6 +95,10 @@
 #include <tracy/Tracy.hpp>
 
 #include <filesystem>
+#include <fstream>
+#include <cstdlib>
+#include <cstdio>
+#include <sstream>
 #include <system_error>
 #include <thread>
 
@@ -147,6 +151,45 @@ s32 LOAD_COPYDATE(void*) {
 }
 
 AuroraInfo auroraInfo;
+
+static void tickAutoScript() {
+    static const char* path = std::getenv("DUSK_AUTO_SCRIPT");
+    if (!path || !*path) return;
+    static const auto lines = [] {
+        std::vector<std::string> result;
+        std::ifstream file(path);
+        if (!file) DuskLog.error("[auto] Could not open script: {}", path);
+        std::string line;
+        while (std::getline(file, line)) {
+            const auto start = line.find_first_not_of(" \t\r\n");
+            if (start == std::string::npos || line[start] == '#') continue;
+            const auto end = line.find_last_not_of(" \t\r\n");
+            result.push_back(line.substr(start, end - start + 1));
+        }
+        return result;
+    }();
+    static size_t index = 0;
+    static unsigned wait = 0;
+    static dusk::CommandState autoCmdState;
+    if (wait) { --wait; return; }
+    if (index >= lines.size()) return;
+    const auto& line = lines[index++];
+    if (line.starts_with("wait ")) {
+        std::istringstream input(line.substr(5));
+        input >> wait;
+        if (wait) --wait;
+    } else if (line.starts_with("cmd ")) {
+        dusk::runCommand(line.substr(4), autoCmdState, [](std::string s) { DuskLog.info("[auto] {}", s); });
+    } else if (line.starts_with("shot ")) {
+        aurora_request_screenshot_ppm(line.substr(5).c_str());
+        wait = 2;
+    } else if (line == "quit") {
+        std::fflush(nullptr);
+        std::_Exit(0);
+    } else {
+        DuskLog.error("[auto] Unknown instruction: {}", line);
+    }
+}
 
 bool launchUILoop() {
     while (dusk::IsRunning && !dusk::IsGameLaunched) {
@@ -332,6 +375,7 @@ void main01(void) {
             dusk::game_clock::commit_sim_tick();
         }
 
+        tickAutoScript();
         aurora_end_frame();
 
         FrameMark;
@@ -758,12 +802,15 @@ int game_main(int argc, char* argv[]) {
     }
 
     dusk::texture_replacements::reload();
-    dusk::ui::initialize();
-    dusk::ui::apply_scale();
-    dusk::ui::push_document(std::make_unique<dusk::ui::Overlay>(), true, true);
-    dusk::ui::push_document(std::make_unique<dusk::ui::TouchControls>(), false, true);
-    dusk::ui::push_document(std::make_unique<dusk::ui::MenuBar>(), false);
-    dusk::ui::push_document(std::make_unique<dusk::ui::CommandConsole>(), false);
+    if (dusk::ui::initialize()) {
+        dusk::ui::apply_scale();
+        dusk::ui::push_document(std::make_unique<dusk::ui::Overlay>(), true, true);
+        dusk::ui::push_document(std::make_unique<dusk::ui::TouchControls>(), false, true);
+        dusk::ui::push_document(std::make_unique<dusk::ui::MenuBar>(), false);
+        dusk::ui::push_document(std::make_unique<dusk::ui::CommandConsole>(), false);
+    } else {
+        DuskLog.warn("RmlUI not initialized (e.g. direct GX->GLES backend); continuing without overlay UI");
+    }
 
     // Invalidate a bad saved isoPath so that Dusklight can't get blocked from starting up.
     // This is only a metadata check; full hash verification is handled by the prelaunch UI.

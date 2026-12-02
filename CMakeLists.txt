@@ -76,6 +76,40 @@ set(AURORA_ENABLE_THP ON CACHE BOOL "Enable THP decoder" FORCE)
 set(AURORA_ENABLE_RMLUI ON CACHE BOOL "Enable RmlUi UI support" FORCE)
 add_subdirectory(extern/aurora EXCLUDE_FROM_ALL)
 target_compile_definitions(aurora_mtx PRIVATE MTX_USE_PS=1)
+# Aurora's core references the direct renderer even when it is disabled.
+target_sources(aurora_gx PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/extern/aurora/lib/gx/gx_gles_direct.cpp")
+
+option(DUSK_RG503_LOW_MEMORY "Use two GPU staging buffers instead of five on low-memory handhelds" OFF)
+if (DUSK_RG503_LOW_MEMORY)
+    target_compile_definitions(aurora_core PRIVATE AURORA_STAGING_BUFFER_COUNT=2)
+    target_compile_definitions(aurora_gx PRIVATE AURORA_STAGING_BUFFER_COUNT=2)
+endif ()
+
+set(DUSK_GX_GLES_SOURCE_DIR "" CACHE PATH "Local gx-gles checkout for experimental GX texture decoding")
+if (DUSK_GX_GLES_SOURCE_DIR)
+    function(dusk_add_gx_gles)
+        set(BUILD_TESTING OFF)
+        add_subdirectory("${DUSK_GX_GLES_SOURCE_DIR}" "${PROJECT_BINARY_DIR}/gx-gles" EXCLUDE_FROM_ALL)
+    endfunction()
+    dusk_add_gx_gles()
+    target_link_libraries(aurora_gx PRIVATE gx_gles)
+    target_include_directories(aurora_gx PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/rg503")
+    target_compile_definitions(aurora_gx PRIVATE DUSK_GX_GLES_TEXTURES=1)
+endif ()
+
+option(DUSK_GX_GLES_DRAW_PROBE "Build an experimental GX FIFO capture executable" OFF)
+if (DUSK_GX_GLES_DRAW_PROBE)
+    if (NOT DUSK_GX_GLES_SOURCE_DIR)
+        message(FATAL_ERROR "DUSK_GX_GLES_DRAW_PROBE requires DUSK_GX_GLES_SOURCE_DIR")
+    endif ()
+    set_property(SOURCE "${CMAKE_CURRENT_SOURCE_DIR}/extern/aurora/lib/gx/command_processor.cpp"
+        TARGET_DIRECTORY aurora_gx APPEND PROPERTY COMPILE_DEFINITIONS DUSK_GX_GLES_DRAW_PROBE=1)
+    add_executable(dusk-gx-probe-capture EXCLUDE_FROM_ALL rg503/gx_probe_capture.cpp)
+    target_compile_definitions(dusk-gx-probe-capture PRIVATE DUSK_GX_GLES_DRAW_PROBE=1)
+    target_include_directories(dusk-gx-probe-capture PRIVATE extern/aurora/lib)
+    target_link_libraries(dusk-gx-probe-capture PRIVATE aurora::gx aurora::gd aurora::os aurora::vi aurora::mtx
+        absl::flat_hash_map Tracy::TracyClient)
+endif ()
 
 add_subdirectory(extern/borealis EXCLUDE_FROM_ALL)
 
@@ -253,11 +287,11 @@ if (DUSK_HAS_FUNCHOOK AND APPLE)
             COMPILE_OPTIONS "-O2;-fno-sanitize=all;-fno-stack-protector")
 endif ()
 
-# Use signed char on ARM to match the original game (and x86)
-string(TOLOWER "${CMAKE_SYSTEM_PROCESSOR}" _arch)
-if(_arch MATCHES "^(arm|aarch64)" AND CMAKE_CXX_COMPILER_FRONTEND_VARIANT STREQUAL "GNU")
-    add_compile_options(-fsigned-char)
-endif()
+# Match the original game's signed plain char on every target, including
+# cross/universal builds where CMAKE_SYSTEM_PROCESSOR may describe the host.
+if (CMAKE_CXX_COMPILER_FRONTEND_VARIANT STREQUAL "GNU")
+    add_compile_options($<$<COMPILE_LANGUAGE:C,CXX>:-fsigned-char>)
+endif ()
 
 include(files.cmake)
 
@@ -278,7 +312,7 @@ include(cmake/GameABIConfig.cmake)
 find_package(Threads REQUIRED)
 set(GAME_COMPILE_DEFS DUSK_BUILDING_GAME=1)
 set(GAME_LIBS aurora::core aurora::gx aurora::gd aurora::si aurora::vi aurora::pad aurora::mtx aurora::os aurora::dvd aurora::thp
-    aurora::card borealis::http borealis::cli borealis::crash borealis::data borealis::disc borealis::discord borealis::file_select borealis::io borealis::log borealis::net borealis::presentation borealis::sentry borealis::update borealis::ws freeverb cxxopts::cxxopts absl::flat_hash_map nlohmann_json::nlohmann_json TracyClient fmt::fmt
+    aurora::card borealis::http borealis::cli borealis::crash borealis::data borealis::disc borealis::discord borealis::file_select borealis::io borealis::log borealis::net borealis::presentation borealis::sentry borealis::update borealis::ws freeverb cxxopts::cxxopts absl::flat_hash_map nlohmann_json::nlohmann_json Tracy::TracyClient fmt::fmt
     Threads::Threads zstd::libzstd dusklight_game_headers picosha2 PNG::PNG)
 if (DUSK_HAS_FUNCHOOK)
     list(APPEND GAME_LIBS funchook-static)

@@ -1,5 +1,7 @@
 #include "ImGuiStateShare.hpp"
 
+#include <nlohmann/json.hpp>
+
 #include "ImGuiConsole.hpp"
 #include "ImGuiMenuTools.hpp"
 
@@ -17,7 +19,6 @@
 #include <borealis/file_select.hpp>
 #include <fmt/format.h>
 #include <imgui.h>
-#include <nlohmann/json.hpp>
 #include <zstd.h>
 
 #include <unordered_set>
