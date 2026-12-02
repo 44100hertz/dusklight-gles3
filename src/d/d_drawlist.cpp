@@ -1583,6 +1583,8 @@ void dDlst_shadowControl_c::imageDraw(Mtx param_0) {
     u16 r26;
 #ifdef TARGET_PC
     bool needsRestore = false;
+    f32 prevVp[6];
+    u32 prevScLeft = 0, prevScTop = 0, prevScWd = 0, prevScHt = 0;
 #endif
     for (; shadowReal; shadowReal = shadowReal->getZsortNext()) {
         if (shadowReal->isUse()) {
@@ -1590,12 +1592,15 @@ void dDlst_shadowControl_c::imageDraw(Mtx param_0) {
                 r27 = GXGetTexObjWidth(&mShadowTexObj[tex]);
                 r26 = r27 * 2;
 #ifdef TARGET_PC
+                if (!needsRestore) {
+                    GXGetViewportv(prevVp);
+                    GXGetScissor(&prevScLeft, &prevScTop, &prevScWd, &prevScHt);
+                }
                 GXCreateFrameBuffer(r26, r26);
                 needsRestore = true;
-#else
+#endif
                 GXSetViewport(0.0f, 0.0f, r26, r26, 0.0f, 1.0f);
                 GXSetScissor(0, 0, r26, r26);
-#endif
             }
             GXSetTevColor(GX_TEVREG0, l_imageDrawColor[chan]);
             if (chan == 3) {
@@ -1624,6 +1629,8 @@ void dDlst_shadowControl_c::imageDraw(Mtx param_0) {
 #ifdef TARGET_PC
     if (needsRestore) {
         GXRestoreFrameBuffer();
+        GXSetViewport(prevVp[0], prevVp[1], prevVp[2], prevVp[3], prevVp[4], prevVp[5]);
+        GXSetScissor(prevScLeft, prevScTop, prevScWd, prevScHt);
     }
 #endif
     GXSetClipMode(GX_CLIP_ENABLE);
