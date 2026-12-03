@@ -104,6 +104,32 @@ Memory Card / File Select / Name Entry (22–26 FPS), and Ordon Spring 3D scene
 `/storage/roms/ports/dusklight/` with PortMaster launcher
 `/storage/roms/ports/Twilight Princess.sh`.
 
+## Direct GLES renderer options
+
+Set these as environment variables in the launcher script.
+
+| Variable | Default | Effect |
+|---|---|---|
+| `AURORA_DIRECT_GX_GLES` | `0` | `1` uses the direct GX → GLES renderer. |
+| `AURORA_DIRECT_GX_THREADED` | `1` | `0` renders on the game thread instead of a second core. |
+| `AURORA_DIRECT_GX_SCALE` | `0.667` | Render size as a fraction of the window, from 0.25 to 2. |
+| `AURORA_DIRECT_GX_SCALE_X` | unset | Width only, from 0.25 to 2. Unset uses `AURORA_DIRECT_GX_SCALE`. |
+| `AURORA_LOG_FPS` | `0` | `1` logs frame timing every 5 seconds. |
+
+`AURORA_DIRECT_GX_SCALE_X` draws fewer pixels across and stretches them to fill
+the screen, like Wii widescreen. The aspect ratio does not change; the picture is
+a little softer horizontally. It helps where the GPU is the limit. On the RG503's
+960×544 screen:
+
+```sh
+# 847×480, square pixels
+export AURORA_DIRECT_GX_SCALE=0.882353
+
+# 640×480 stretched to fill the screen: about 24% fewer pixels
+export AURORA_DIRECT_GX_SCALE=0.882353
+export AURORA_DIRECT_GX_SCALE_X=0.666667
+```
+
 ## Native draw probe (verified on RG503)
 
 `dusk-gx-probe-capture` uses Aurora's actual `GXBegin`, vertex functions and
