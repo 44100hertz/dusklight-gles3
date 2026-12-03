@@ -56,6 +56,7 @@
 #include "helpers/endian.h"
 #include "helpers/gx_helper.h"
 
+#include <aurora/aurora.h>
 #include <aurora/lib/window.hpp>
 #include <SDL3/SDL_video.h>
 #include <tracy/Tracy.hpp>
@@ -1707,6 +1708,28 @@ void mDoGph_gInf_c::bloom_c::draw() {
     }
 
     bool enabled = mEnable && m_buffer != NULL;
+#if TARGET_PC
+    if ((mMonoColor.a != 0 || enabled) && aurora_gles_direct_shader_bloom_enabled()) {
+        AuroraDirectBloomParams p = {};
+        p.enabled = enabled;
+        p.mode = mMode;
+        p.point = mPoint;
+        p.blureSize = mBlureSize;
+        p.blureRatio = mBlureRatio;
+        p.monoColor[0] = mMonoColor.r;
+        p.monoColor[1] = mMonoColor.g;
+        p.monoColor[2] = mMonoColor.b;
+        p.monoColor[3] = mMonoColor.a;
+        p.blendColor[0] = mBlendColor.r;
+        p.blendColor[1] = mBlendColor.g;
+        p.blendColor[2] = mBlendColor.b;
+        p.blendColor[3] = mBlendColor.a;
+        p.bloomMultiplier = dusk::getSettings().game.bloomMultiplier.getValue();
+        p.aspectInvScale = mDoGph_gInf_c::getInvScale();
+        aurora_gles_direct_draw_bloom(&p);
+        return;
+    }
+#endif
     if (mMonoColor.a != 0 || enabled) {
         f32 width = FB_WIDTH;
         f32 height = FB_HEIGHT;
