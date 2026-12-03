@@ -27,8 +27,9 @@ static std::mutex& GetMutexMapMutex() {
     static std::mutex mtx;
     return mtx;
 }
+// Never destroyed: threads may still be waking from these while the process exits.
 static std::unordered_map<OSMutex*, std::unique_ptr<PCMutexData>>& GetMutexMap() {
-    static std::unordered_map<OSMutex*, std::unique_ptr<PCMutexData>> map;
+    static auto& map = *new std::unordered_map<OSMutex*, std::unique_ptr<PCMutexData>>();
     return map;
 }
 
@@ -56,8 +57,9 @@ static std::mutex& GetCondMapMutex() {
     static std::mutex mtx;
     return mtx;
 }
+// Never destroyed: threads may still be waking from these while the process exits.
 static std::unordered_map<OSCond*, std::unique_ptr<PCCondData>>& GetCondMap() {
-    static std::unordered_map<OSCond*, std::unique_ptr<PCCondData>> map;
+    static auto& map = *new std::unordered_map<OSCond*, std::unique_ptr<PCCondData>>();
     return map;
 }
 
@@ -72,13 +74,13 @@ static PCCondData& GetCondData(OSCond* cond) {
     return *it->second;
 }
 
-void ClearCondMap() {
+// Wake blocked threads, but keep the entries: the woken threads still use them.
+void WakeAllConds() {
     std::lock_guard<std::mutex> lock(GetCondMapMutex());
     auto& map = GetCondMap();
     for (auto& pair : map) {
         pair.second->cv.notify_all();
     }
-    map.clear();
 }
 
 // ============================================================================

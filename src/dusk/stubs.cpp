@@ -65,8 +65,9 @@ static std::mutex& GetMsgQueueMapMutex() {
     static std::mutex mtx;
     return mtx;
 }
+// Never destroyed: threads may still be waking from these while the process exits.
 static std::unordered_map<OSMessageQueue*, std::unique_ptr<PCMessageQueueData>>& GetMsgQueueMap() {
-    static std::unordered_map<OSMessageQueue*, std::unique_ptr<PCMessageQueueData>> map;
+    static auto& map = *new std::unordered_map<OSMessageQueue*, std::unique_ptr<PCMessageQueueData>>();
     return map;
 }
 
@@ -81,14 +82,14 @@ static PCMessageQueueData& GetMsgQueueData(OSMessageQueue* mq) {
     return *it->second;
 }
 
-static void ClearMsgQueueMap() {
+// Wake blocked threads, but keep the entries: the woken threads still unlock them.
+static void WakeAllMsgQueues() {
     std::lock_guard<std::mutex> lock(GetMsgQueueMapMutex());
     auto& map = GetMsgQueueMap();
     for (auto & [_, value] : map) {
         value->cvReceive.notify_all();
         value->cvSend.notify_all();
     }
-    map.clear();
 }
 
 void OSInitMessageQueue(OSMessageQueue* mq, OSMessage* msgArray, s32 msgCount) {
@@ -193,12 +194,12 @@ BOOL OSGetResetButtonState() { return FALSE; }
 BOOL OSInitFont(OSFontHeader* fontData) { return FALSE; }
 BOOL OSLink(OSModuleInfo* newModule, void* bss) { return TRUE; }
 
-void ClearCondMap();
+void WakeAllConds();
 void OSResetSystem(int reset, u32 resetCode, BOOL forceMenu) {
     OSReport("[PC] OSResetSystem called (reset=%d, code=%u)\n", reset, resetCode);
     dusk::IsShuttingDown = true;
-    ClearMsgQueueMap();
-    ClearCondMap();
+    WakeAllMsgQueues();
+    WakeAllConds();
 }
 
 void OSSetStringTable(void* stringTable) {}
